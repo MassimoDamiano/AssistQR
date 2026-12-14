@@ -119,6 +119,117 @@ namespace AssistQR.Api.Controllers
             }
         }
 
+        [HttpPut("{classSessionId:int}")]
+        [Authorize(Roles = "TEACHER")]
+        public async Task<ActionResult<ClassResponse>> UpdateClassSession(
+            int classSessionId,
+            [FromBody] UpdateClassRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userIdClaim = User.FindFirstValue("sub");
+            if (!int.TryParse(userIdClaim, out var teacherId) || teacherId <= 0)
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var response = await _classService.UpdateClassSessionAsync(
+                    classSessionId,
+                    request,
+                    teacherId,
+                    cancellationToken);
+                return Ok(response);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound("Class session or subject not found.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(exception.Message);
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(exception.Message);
+            }
+        }
+
+        [HttpDelete("{classSessionId:int}")]
+        [Authorize(Roles = "TEACHER")]
+        public async Task<ActionResult> DeleteClassSession(
+            int classSessionId,
+            CancellationToken cancellationToken)
+        {
+            var userIdClaim = User.FindFirstValue("sub");
+            if (!int.TryParse(userIdClaim, out var teacherId) || teacherId <= 0)
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                await _classService.DeleteClassSessionAsync(
+                    classSessionId,
+                    teacherId,
+                    cancellationToken);
+                            
+
+                return NoContent();
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound("Class session not found.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(exception.Message);
+            }
+        }
+
+        [HttpPost("{classSessionId:int}/close")]
+        [Authorize(Roles = "TEACHER")]
+        public async Task<IActionResult> CloseClassSession(
+            int classSessionId,
+            CancellationToken cancellationToken)
+        {
+            var userIdClaim = User.FindFirstValue("sub");
+            if (!int.TryParse(userIdClaim, out var teacherId) || teacherId <= 0)
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                await _classService.CloseClassSessionAsync(classSessionId, teacherId, cancellationToken);
+                return NoContent();
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound("Class session not found.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(exception.Message);
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                return BadRequest(exception.Message);
+            }
+        }
+
 
     }
 }

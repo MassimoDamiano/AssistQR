@@ -132,6 +132,7 @@ VALUES
 
 INSERT INTO class_sessions (
     subject_id,
+    class_name,
     session_date,
     start_time,
     end_time,
@@ -145,6 +146,7 @@ INSERT INTO class_sessions (
 )
 VALUES (
     @programming_id,
+    'Introducción a programación',
     CURRENT_DATE(),
     '18:00:00',
     '20:00:00',

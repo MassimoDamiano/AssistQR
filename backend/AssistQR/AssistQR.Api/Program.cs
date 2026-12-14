@@ -129,6 +129,14 @@ builder.Services.AddScoped<AssistQR.Api.Repositories.Interfaces.IClassSessionRep
     AssistQR.Api.Repositories.ClassSessionRepository>();
 builder.Services.AddScoped<AssistQR.Api.Services.Interfaces.IClassService, AssistQR.Api.Services.ClassService>();
 
+builder.Services.AddScoped<AssistQR.Api.Repositories.Interfaces.IAttendanceRepository,
+    AssistQR.Api.Repositories.AttendanceRepository>();
+builder.Services.AddScoped<AssistQR.Api.Services.Interfaces.IAttendanceService, AssistQR.Api.Services.AttendanceService>();
+
+builder.Services.AddScoped<AssistQR.Api.Repositories.Interfaces.IEnrollmentRepository,
+    AssistQR.Api.Repositories.EnrollmentRepository>();
+builder.Services.AddScoped<AssistQR.Api.Services.Interfaces.IEnrollmentService,
+    AssistQR.Api.Services.EnrollmentService>();
 
 
 var app = builder.Build();

@@ -3,6 +3,9 @@
     public class CreateClassRequest
     {
         public int SubjectId { get; set; }
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(150, MinimumLength = 1)]
+        public string ClassName { get; set; } = string.Empty;
         public DateOnly SessionDate { get; set; }
         public TimeOnly StartTime { get; set; }
         public TimeOnly EndTime { get; set; }

@@ -4,6 +4,7 @@
     {
         public int ClassSessionId { get; set; }
         public int SubjectId { get; set; }
+        public string ClassName { get; set; } = string.Empty;
         public string SubjectName { get; set; } = string.Empty;
         public DateOnly SessionDate { get; set; }
         public TimeOnly StartTime { get; set; }

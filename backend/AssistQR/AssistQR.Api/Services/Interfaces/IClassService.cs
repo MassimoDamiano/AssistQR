@@ -15,5 +15,24 @@ namespace AssistQR.Api.Services.Interfaces
             int teacherId,
             GenerateQrRequest request,
             CancellationToken cancellationToken);
+
+        Task<ClassResponse> UpdateClassSessionAsync(
+           int classSessionId,
+           UpdateClassRequest request,
+           int teacherId,
+           CancellationToken cancellationToken);
+
+        Task DeleteClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            CancellationToken cancellationToken);
+
+        Task CloseClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            CancellationToken cancellationToken);
+
+
     }
-}
+   
+    }

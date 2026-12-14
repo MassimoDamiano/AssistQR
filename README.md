@@ -4,19 +4,19 @@ AssistQR is a full-stack attendance management system that uses time-limited QR 
 
 The platform is being developed with Flutter for the mobile application and ASP.NET Core for the REST API.
 
-> **Project status:** Early development. The backend and database schema have been initialized. The application is not production-ready yet.
+> **Project status:** Development MVP. Authentication, enrollment, named class sessions, QR attendance validation, student attendance history, and teacher attendance roster are implemented in code. Live MySQL/device verification is still pending. The project is not production-ready.
 
 ## Main Features
 
-- Teacher and student accounts.
-- JWT-based authentication and role-based authorization.
-- Subject and enrollment management.
-- Class session scheduling.
-- Time-limited QR code generation.
-- Student geolocation validation.
-- Duplicate attendance prevention.
-- Attendance history and class statistics.
-- Unit testing for business rules.
+- Student registration and JWT login; teacher accounts are provisioned separately.
+- Role-based access for students and teachers.
+- Subject listing and student self-enrollment.
+- Teacher class-session creation, editing, deletion while scheduled, QR generation, and class closing.
+- Attendance registration using a temporary QR token, class schedule, enrollment, and geolocation checks.
+- Duplicate attendance prevention in both service logic and the database.
+- Student-owned attendance history, grouped by subject in Flutter.
+- Teacher attendance roster API and Flutter screen.
+- Automated backend and Flutter tests for implemented behavior.
 
 ## Technology Stack
 
@@ -74,8 +74,9 @@ Each layer has a specific responsibility:
 AssistQR/
 |-- backend/       ASP.NET Core REST API
 |-- db/            Database scripts and schema
-|-- frontend/      Flutter application (planned)
-|-- docs/          Technical documentation (planned)
+|-- frontend/      Flutter application
+|-- db/            Schema, demo fixtures, and integrity-check scripts
+|-- tmp/           Local working documents; not a published docs directory
 |-- .gitignore
 `-- README.md
 ```
@@ -88,27 +89,22 @@ AssistQR/
 - Local communication: HTTP/HTTPS
 - Standard HTTP status codes
 
-### Successful response
+Successful response shapes are endpoint-specific. Attendance validation errors use `ProblemDetails` with a stable `code` field.
+
+### Current attendance endpoints
 
 ```json
-{
-  "success": true,
-  "message": "Operation completed successfully",
-  "data": {}
-}
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+GET  /api/v1/enrollments/available-subjects
+GET  /api/v1/enrollments/mine
+POST /api/v1/enrollments/{subjectId}
+GET  /api/v1/attendance/mine
+POST /api/v1/attendance
+GET  /api/v1/classes/{classSessionId}/attendances
 ```
 
-### Error response
-
-```json
-{
-  "success": false,
-  "message": "A description of the error",
-  "errors": []
-}
-```
-
-Endpoint-specific documentation will be added as each feature is implemented and tested.
+`attendance/mine` is student-only and derives the student ID from the JWT. The class attendance roster is teacher-only and only returns records for a class owned by that teacher. The API does not accept either identity from Flutter request bodies.
 
 ## Prerequisites
 
@@ -118,16 +114,34 @@ Install the following tools:
 - Git
 - Visual Studio, Visual Studio Code, or JetBrains Rider
 
-MySQL and Flutter will be required when database integration and frontend development begin.
+- MySQL 8.0 or compatible MySQL server
+- Flutter SDK (see `frontend/assistqr/pubspec.yaml` for the minimum Dart SDK)
 
 ## Running the Backend
 
-From the repository root:
+From the repository root, create the schema once on an empty local database:
+
+```powershell
+mysql -u root -p < db\01_create_database.sql
+```
+
+For repeatable development fixtures, use `db\04_add_demo_fixture_data.sql`; it does not truncate or update existing rows. It creates test-only accounts: `laura.gomez@assistqr.test` and `carlos.fernandez@assistqr.test` use `AssistQR-Demo-Teacher-2026!`; `ana.lopez@assistqr.test` and `martin.diaz@assistqr.test` use `AssistQR-Demo-Student-2026!`. These public demo credentials must never be used in production. The older `db\02_insert_test_data.sql` truncates every project table before inserting fixtures, so do not run it against data you need to keep. `db\03_integrity_tests.sql` contains intentionally invalid inserts; run one negative case at a time and expect MySQL to reject it.
+
+For a database that already has the schema, run `db\05_add_class_name.sql` once to add and backfill class names. For a fresh database, `db\01_create_database.sql` already creates the column.
+
+Configure local secrets from `backend\AssistQR` (replace the placeholders with local values):
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:AssistQrDb" "Server=localhost;Port=3306;Database=db_assistqr;User ID=<USER>;Password=<PASSWORD>" --project .\AssistQR.Api\AssistQR.Api.csproj
+dotnet user-secrets set "Jwt:SigningKey" "<A-RANDOM-SECRET-AT-LEAST-32-UTF8-BYTES>" --project .\AssistQR.Api\AssistQR.Api.csproj
+```
+
+Then run the backend:
 
 ```powershell
 cd backend\AssistQR
 dotnet restore
-dotnet run --project AssistQR.Api\AssistQR.Api.csproj
+dotnet run --project .\AssistQR.Api\AssistQR.Api.csproj --launch-profile http
 ```
 
 Swagger is available in the default development profile at:
@@ -135,6 +149,24 @@ Swagger is available in the default development profile at:
 ```text
 https://localhost:7059/swagger
 http://localhost:5169/swagger
+```
+
+Run Flutter for the local browser from the repository root:
+
+```powershell
+cd frontend\assistqr
+flutter pub get
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:5169/api/v1
+```
+
+For a physical phone, bind the API to the local network with `--urls http://0.0.0.0:5169` and set `API_BASE_URL` to the PC's LAN IP. Both devices must be on the same network; do not use `localhost` in the phone's API URL.
+
+Run the automated tests from the repository root:
+
+```powershell
+dotnet test .\backend\AssistQR\AssistQR.slnx
+cd frontend\assistqr
+flutter test
 ```
 
 ## Configuration and Secrets
@@ -166,20 +198,12 @@ fix(classes): prevent attendance on closed sessions
 docs: update local setup instructions
 ```
 
-## Roadmap
+## Remaining work
 
-- [ ] Clean the initial ASP.NET Core template.
-- [ ] Define the backend project structure.
-- [ ] Create the first API module.
-- [ ] Add unit tests.
-- [ ] Integrate MySQL persistence.
-- [ ] Implement authentication and authorization.
-- [ ] Implement subjects and enrollments.
-- [ ] Implement class sessions and temporary QR codes.
-- [ ] Implement attendance and geolocation validation.
-- [ ] Add the Flutter application.
-- [ ] Configure continuous integration.
-- [ ] Deploy the backend and frontend.
+- [ ] Run end-to-end checks against a freshly created MySQL database and a physical device.
+- [ ] Verify enrollment, QR attendance, named classes, and the roster screen with real MySQL data.
+- [ ] Update the original TDP/README only where the implemented behavior has been confirmed; keep future scope clearly labeled.
+- [ ] Add continuous integration and deployment only after the MVP behavior is verified.
 
 ## License
 

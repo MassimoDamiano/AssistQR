@@ -2,6 +2,7 @@
 using AssistQR.Api.Services.Interfaces;
 using AssistQR.Api.DTOs.ClassSession;
 using System.Security.Cryptography;
+using AssistQR.Api.Models;
 
 namespace AssistQR.Api.Services
 {
@@ -27,6 +28,7 @@ namespace AssistQR.Api.Services
             {
                 throw new ArgumentOutOfRangeException(nameof(request.SubjectId), "Subject ID must be greater than zero.");
             }
+            var className = NormalizeClassName(request.ClassName);
             if (request.EndTime <= request.StartTime)
             {
                 throw new ArgumentException("Class end time must be later than start time.", nameof(request.EndTime));
@@ -58,7 +60,7 @@ namespace AssistQR.Api.Services
                 throw new InvalidOperationException("Cannot create a class for an inactive subject.");
             }
 
-            var id = await _classRepository.CreateClassSessionAsync(request.SubjectId, request.SessionDate, request.StartTime, request.EndTime, request.Latitude, request.Longitude, request.AllowedRadiusMeters, cancellationToken);
+            var id = await _classRepository.CreateClassSessionAsync(request.SubjectId, className, request.SessionDate, request.StartTime, request.EndTime, request.Latitude, request.Longitude, request.AllowedRadiusMeters, cancellationToken);
 
 
 
@@ -67,6 +69,7 @@ namespace AssistQR.Api.Services
             {
                 Id = id,
                 SubjectId = request.SubjectId,
+                ClassName = className,
                 SessionDate = request.SessionDate,
                 StartTime = request.StartTime,
                 EndTime = request.EndTime,
@@ -91,6 +94,7 @@ namespace AssistQR.Api.Services
             {
                 ClassSessionId = cs.ClassSessionId,
                 SubjectId = cs.SubjectId,
+                ClassName = cs.ClassName,
                 SubjectName = cs.SubjectName,
                 SessionDate = cs.SessionDate,
                 StartTime = cs.StartTime,
@@ -171,8 +175,191 @@ namespace AssistQR.Api.Services
             };
         }
 
+        public async Task<ClassResponse> UpdateClassSessionAsync(
+            int classSessionId,
+            UpdateClassRequest request,
+            int teacherId,
+            CancellationToken cancellationToken)
+        {
+            if (classSessionId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(classSessionId), "Class session ID must be greater than zero.");
+            }
+            if (teacherId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(teacherId), "Teacher ID must be greater than zero.");
+            }
+            ArgumentNullException.ThrowIfNull(request);
+            var className = NormalizeClassName(request.ClassName);
+
+            if (request.EndTime <= request.StartTime)
+            {
+                throw new ArgumentException("Class end time must be later than start time.", nameof(request.EndTime));
+            }
+            if (request.Latitude is < -90 or > 90)
+            {
+                throw new ArgumentOutOfRangeException(nameof(request.Latitude), "Latitude must be between -90 and 90 degrees.");
+            }
+            if (request.Longitude is < -180 or > 180)
+            {
+                throw new ArgumentOutOfRangeException(nameof(request.Longitude), "Longitude must be between -180 and 180 degrees.");
+            }
+            if (request.AllowedRadiusMeters <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(request.AllowedRadiusMeters), "Allowed radius must be greater than zero.");
+            }
+
+            var classSession = await _classRepository.GetClassSessionByIdAsync(classSessionId, cancellationToken);
+            if (classSession is null)
+            {
+                throw new KeyNotFoundException("Class session not found.");
+            }
+
+            var subject = await _subjectRepository.GetSubjectByIdAsync(classSession.SubjectId, cancellationToken);
+            if (subject is null)
+            {
+                throw new KeyNotFoundException("The subject for this class session was not found.");
+            }
+            if (subject.TeacherId != teacherId)
+            {
+                throw new UnauthorizedAccessException("You are not authorized to update this class session.");
+            }
+            if (classSession.Status != "SCHEDULED")
+            {
+                throw new InvalidOperationException("Only scheduled classes can be edited.");
+            }
+
+            var updated = await _classRepository.UpdateClassSessionAsync(
+                classSessionId,
+                teacherId,
+                className,
+                request.SessionDate,
+                request.StartTime,
+                request.EndTime,
+                request.Latitude,
+                request.Longitude,
+                request.AllowedRadiusMeters,
+                cancellationToken);
+            if (!updated)
+            {
+                throw new InvalidOperationException("The class could not be updated. It may no longer be scheduled.");
+            }
+
+            return new ClassResponse
+            {
+                Id = classSessionId,
+                SubjectId = classSession.SubjectId,
+                ClassName = className,
+                SessionDate = request.SessionDate,
+                StartTime = request.StartTime,
+                EndTime = request.EndTime,
+                Latitude = request.Latitude,
+                Longitude = request.Longitude,
+                AllowedRadiusMeters = request.AllowedRadiusMeters,
+                Status = "SCHEDULED",
+                QrToken = null,
+                QrExpiresAt = null,
+                QrActive = false
+            };
+        }
+
+        private static string NormalizeClassName(string? className)
+        {
+            var normalized = className?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                throw new ArgumentException("Class name is required.", nameof(className));
+            }
+
+            if (normalized.Length > 150)
+            {
+                throw new ArgumentException("Class name cannot exceed 150 characters.", nameof(className));
+            }
+
+            return normalized;
+        }
+
+        public async Task DeleteClassSessionAsync(int classSessionId, int teacherId, CancellationToken cancellationToken)
+        {
+            if (classSessionId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(classSessionId), "Class session ID must be greater than zero.");
+            }
+            if (teacherId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(teacherId), "Teacher ID must be greater than zero.");
+            }
+            var classSession = await _classRepository.GetClassSessionByIdAsync(classSessionId, cancellationToken);
+            if (classSession is null)
+            {
+                throw new KeyNotFoundException("Class session not found.");
+            }
+            var subject = await _subjectRepository.GetSubjectByIdAsync(classSession.SubjectId, cancellationToken);
+            if (subject is null)
+            {
+                throw new KeyNotFoundException("The subject for this class session was not found.");
+            }
+            if (subject.TeacherId != teacherId)
+            {
+                throw new UnauthorizedAccessException("You are not authorized to delete this class session.");
+            }
+            if (classSession.Status != "SCHEDULED")
+            {
+                throw new InvalidOperationException("Only scheduled classes can be deleted.");
+            }
+           
 
 
+            var deleted = await _classRepository.DeleteClassSessionAsync(
+                classSessionId,
+                teacherId,
+                cancellationToken);
+            if (!deleted)
+            {
+                throw new InvalidOperationException(
+                    "The class could not be deleted. Its owner or status may have changed.");
+            }
+        }
+
+
+
+        public async Task CloseClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            CancellationToken cancellationToken)
+        {
+            if (classSessionId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(classSessionId), "Class session ID must be greater than zero.");
+            }
+            if (teacherId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(teacherId), "Teacher ID must be greater than zero.");
+            }
+
+            var classContext = await _classRepository.GetQrClassContextAsync(classSessionId, cancellationToken);
+            if (classContext is null)
+            {
+                throw new KeyNotFoundException("Class session not found.");
+            }
+            if (classContext.TeacherId != teacherId)
+            {
+                throw new UnauthorizedAccessException("You are not authorized to close this class session.");
+            }
+            if (classContext.Status != "OPEN")
+            {
+                throw new InvalidOperationException("Only open classes can be closed.");
+            }
+
+            var closed = await _classRepository.CloseClassSessionAsync(
+                classSessionId,
+                teacherId,
+                cancellationToken);
+            if (!closed)
+            {
+                throw new InvalidOperationException("The class could not be closed. Its status or owner may have changed.");
+            }
+        }
 
     }
 }

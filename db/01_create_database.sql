@@ -61,6 +61,7 @@ check (active in (0,1))
 create table class_sessions(
 class_session_id int primary key auto_increment,
 subject_id int not null,
+class_name varchar(150) not null,
 session_date date not null,
 start_time time not null,
 end_time time not null,

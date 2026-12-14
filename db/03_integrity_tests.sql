@@ -1,3 +1,5 @@
+-- Negative integrity checks: run one INSERT block at a time, only against a disposable dev database.
+-- Each INSERT below is expected to fail. If a constraint is missing, the invalid row may be stored.
 use db_assistqr;
 /*	BACKLOGS */
 SET @ana_id = (SELECT user_id FROM users WHERE email = 'ana.lopez@assistqr.test');
@@ -8,7 +10,7 @@ SET @class_session_id = (SELECT class_session_id FROM class_sessions WHERE qr_to
 DB-TC-001 — Email duplicado
  Precondición: Ana ya existe.
  Acción: insertar otro usuario con el email de Ana.
- Resultado esperado: MySQL rechaza el INSERT por uq_users_email.
+ Resultado esperado: MySQL rechaza el INSERT por el índice UNIQUE de users.email.
 */
 use db_assistqr;
 

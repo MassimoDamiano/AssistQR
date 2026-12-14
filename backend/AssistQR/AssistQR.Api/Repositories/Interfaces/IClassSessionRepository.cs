@@ -8,6 +8,7 @@ namespace AssistQR.Api.Repositories.Interfaces
     {
         Task<int> CreateClassSessionAsync(
             int subjectId,
+            string className,
             DateOnly sessionDate,
             TimeOnly startTime,
             TimeOnly endTime,
@@ -29,5 +30,32 @@ namespace AssistQR.Api.Repositories.Interfaces
             string qrToken,
             DateTime qrExpiresAt,
             CancellationToken cancellationToken);
+
+        Task<bool> CloseClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            CancellationToken cancellationToken);
+       
+        Task<ClassSession?> GetClassSessionByIdAsync(
+            int classSessionId,
+            CancellationToken cancellationToken);
+
+        Task<bool> UpdateClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            string className,
+            DateOnly sessionDate,
+            TimeOnly startTime,
+            TimeOnly endTime,
+            decimal latitude,
+            decimal longitude,
+            int allowedRadiusMeters,
+            CancellationToken cancellationToken);
+        Task<bool> DeleteClassSessionAsync(
+            int classSessionId,
+            int teacherId,
+            CancellationToken cancellationToken);
     }
-}
+
+    
+    }
