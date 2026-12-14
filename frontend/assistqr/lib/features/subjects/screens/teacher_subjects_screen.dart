@@ -7,9 +7,14 @@ import '../models/subject.dart';
 import '../providers/subject_provider.dart';
 
 class TeacherSubjectsScreen extends StatefulWidget {
-  const TeacherSubjectsScreen({super.key, required this.accessToken});
+  const TeacherSubjectsScreen({
+    super.key,
+    required this.accessToken,
+    this.attendanceMode = false,
+  });
 
   final String accessToken;
+  final bool attendanceMode;
 
   @override
   State<TeacherSubjectsScreen> createState() => _TeacherSubjectsScreenState();
@@ -33,7 +38,9 @@ class _TeacherSubjectsScreenState extends State<TeacherSubjectsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mis materias'),
+        title: Text(
+          widget.attendanceMode ? 'Asistencia por materia' : 'Mis materias',
+        ),
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
       ),
@@ -41,6 +48,7 @@ class _TeacherSubjectsScreenState extends State<TeacherSubjectsScreen> {
         child: _SubjectsContent(
           accessToken: widget.accessToken,
           provider: subjectProvider,
+          attendanceMode: widget.attendanceMode,
         ),
       ),
     );
@@ -48,10 +56,15 @@ class _TeacherSubjectsScreenState extends State<TeacherSubjectsScreen> {
 }
 
 class _SubjectsContent extends StatelessWidget {
-  const _SubjectsContent({required this.accessToken, required this.provider});
+  const _SubjectsContent({
+    required this.accessToken,
+    required this.provider,
+    required this.attendanceMode,
+  });
 
   final String accessToken;
   final SubjectProvider provider;
+  final bool attendanceMode;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +111,7 @@ class _SubjectsContent extends StatelessWidget {
                 builder: (_) => TeacherClassesScreen(
                   accessToken: accessToken,
                   subject: subject,
+                  attendanceMode: attendanceMode,
                 ),
               ),
             ),

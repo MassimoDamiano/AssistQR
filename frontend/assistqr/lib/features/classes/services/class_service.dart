@@ -7,6 +7,7 @@ import '../models/class_session.dart';
 import '../models/create_class_request.dart';
 import '../models/qr_class.dart';
 import '../models/teacher_class_summary.dart';
+import '../models/update_class_request.dart';
 
 class ClassService {
   static const _timeout = Duration(seconds: 12);
@@ -108,6 +109,127 @@ class ClassService {
       default:
         throw Exception(
           'No se pudo generar el QR. Código: ${response.statusCode}',
+        );
+    }
+  }
+
+  Future<ClassSession> updateClass({
+    required int classSessionId,
+    required UpdateClassRequest request,
+    required String accessToken,
+  }) async {
+    final uri = Uri.parse('${ApiConstants.baseUrl}/classes/$classSessionId');
+    late http.Response response;
+    try {
+      response = await http
+          .put(
+            uri,
+            headers: _headers(accessToken),
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(_timeout, onTimeout: _throwConnectionError);
+    } on http.ClientException {
+      _throwConnectionError();
+    }
+
+    if (response.statusCode == 200) {
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return ClassSession.fromJson(json);
+    }
+
+    switch (response.statusCode) {
+      case 400:
+        throw Exception(
+          'Revisá la fecha, los horarios, la ubicación y el radio permitido.',
+        );
+      case 401:
+        throw Exception('La sesión venció. Volvé a iniciar sesión.');
+      case 403:
+        throw Exception('No tenés permisos para editar esta clase.');
+      case 404:
+        throw Exception('La clase ya no existe.');
+      case 409:
+        throw Exception('La clase ya no está programada y no se puede editar.');
+      default:
+        throw Exception(
+          'El servidor no pudo actualizar la clase. Código: ${response.statusCode}',
+        );
+    }
+  }
+
+  Future<void> deleteClass({
+    required int classSessionId,
+    required String accessToken,
+  }) async {
+    final uri = Uri.parse('${ApiConstants.baseUrl}/classes/$classSessionId');
+    late http.Response response;
+    try {
+      response = await http
+          .delete(uri, headers: _headers(accessToken))
+          .timeout(_timeout, onTimeout: _throwConnectionError);
+    } on http.ClientException {
+      _throwConnectionError();
+    }
+
+    if (response.statusCode == 204) {
+      return;
+    }
+
+    switch (response.statusCode) {
+      case 400:
+        throw Exception('La solicitud para eliminar la clase no es válida.');
+      case 401:
+        throw Exception('La sesión venció. Volvé a iniciar sesión.');
+      case 403:
+        throw Exception('No tenés permisos para eliminar esta clase.');
+      case 404:
+        throw Exception('La clase ya no existe.');
+      case 409:
+        throw Exception(
+          'La clase ya no está programada y no se puede eliminar.',
+        );
+      default:
+        throw Exception(
+          'El servidor no pudo eliminar la clase. Código: ${response.statusCode}',
+        );
+    }
+  }
+
+  Future<void> closeClass({
+    required int classSessionId,
+    required String accessToken,
+  }) async {
+    final uri = Uri.parse(
+      '${ApiConstants.baseUrl}/classes/$classSessionId/close',
+    );
+    late http.Response response;
+    try {
+      response = await http
+          .post(uri, headers: _headers(accessToken))
+          .timeout(_timeout, onTimeout: _throwConnectionError);
+    } on http.ClientException {
+      _throwConnectionError();
+    }
+
+    if (response.statusCode == 204) {
+      return;
+    }
+
+    switch (response.statusCode) {
+      case 400:
+        throw Exception('La solicitud para cerrar la clase no es válida.');
+      case 401:
+        throw Exception('La sesión venció. Volvé a iniciar sesión.');
+      case 403:
+        throw Exception('No tenés permisos para cerrar esta clase.');
+      case 404:
+        throw Exception('La clase ya no existe.');
+      case 409:
+        throw Exception('Solo se pueden cerrar clases abiertas.');
+      default:
+        throw Exception(
+          'El servidor no pudo cerrar la clase. Código: ${response.statusCode}',
         );
     }
   }

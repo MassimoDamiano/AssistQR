@@ -5,6 +5,7 @@ void main() {
   test('serializa la clase con el formato esperado por la API', () {
     final request = CreateClassRequest(
       subjectId: 7,
+      className: 'Introducción a Flutter',
       sessionDate: DateTime(2026, 10, 8),
       startTime: (hour: 8, minute: 5),
       endTime: (hour: 10, minute: 30),
@@ -15,6 +16,7 @@ void main() {
 
     expect(request.toJson(), {
       'subjectId': 7,
+      'className': 'Introducción a Flutter',
       'sessionDate': '2026-10-08',
       'startTime': '08:05:00',
       'endTime': '10:30:00',

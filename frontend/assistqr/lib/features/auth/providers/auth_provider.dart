@@ -16,6 +16,12 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   LoginResponse? get loginResponse => _loginResponse;
 
+  void logout() {
+    _loginResponse = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   Future<bool> login(String email, String password) async {
     _isLoading = true;
     _errorMessage = null;

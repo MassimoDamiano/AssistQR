@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../attendance/screens/class_attendances_screen.dart';
 import '../../subjects/models/subject.dart';
 import '../models/teacher_class_summary.dart';
 import '../providers/class_provider.dart';
-import 'class_qr_screen.dart';
+import 'class_detail_screen.dart';
 import 'create_class_screen.dart';
 
 class TeacherClassesScreen extends StatefulWidget {
@@ -13,10 +14,12 @@ class TeacherClassesScreen extends StatefulWidget {
     super.key,
     required this.accessToken,
     required this.subject,
+    this.attendanceMode = false,
   });
 
   final String accessToken;
   final Subject subject;
+  final bool attendanceMode;
 
   @override
   State<TeacherClassesScreen> createState() => _TeacherClassesScreenState();
@@ -59,6 +62,42 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
     );
   }
 
+  Future<void> _openClassDetail(TeacherClassSummary classSummary) async {
+    if (widget.attendanceMode) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ClassAttendancesScreen(
+            accessToken: widget.accessToken,
+            classSummary: classSummary,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ClassDetailScreen(
+          accessToken: widget.accessToken,
+          classSummary: classSummary,
+        ),
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    await context.read<ClassProvider>().loadClasses(widget.accessToken);
+    if (!mounted || deleted != true) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Clase eliminada correctamente.'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ClassProvider>();
@@ -75,10 +114,14 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
           accessToken: widget.accessToken,
           provider: provider,
           classes: classes,
-          onCreateClass: widget.subject.isActive ? _openCreateClass : null,
+          attendanceMode: widget.attendanceMode,
+          onCreateClass: !widget.attendanceMode && widget.subject.isActive
+              ? _openCreateClass
+              : null,
+          onOpenClassDetail: _openClassDetail,
         ),
       ),
-      floatingActionButton: widget.subject.isActive
+      floatingActionButton: !widget.attendanceMode && widget.subject.isActive
           ? FloatingActionButton.extended(
               key: const Key('newClassButton'),
               onPressed: _openCreateClass,
@@ -95,13 +138,17 @@ class _ClassesContent extends StatelessWidget {
     required this.accessToken,
     required this.provider,
     required this.classes,
+    required this.attendanceMode,
     required this.onCreateClass,
+    required this.onOpenClassDetail,
   });
 
   final String accessToken;
   final ClassProvider provider;
   final List<TeacherClassSummary> classes;
+  final bool attendanceMode;
   final VoidCallback? onCreateClass;
+  final ValueChanged<TeacherClassSummary> onOpenClassDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -145,16 +192,8 @@ class _ClassesContent extends StatelessWidget {
           final classSummary = classes[index - 1];
           return _ClassCard(
             classSummary: classSummary,
-            onGenerateQr: classSummary.isClosed
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ClassQrScreen(
-                        accessToken: accessToken,
-                        classSummary: classSummary,
-                      ),
-                    ),
-                  ),
+            attendanceMode: attendanceMode,
+            onOpenDetail: () => onOpenClassDetail(classSummary),
           );
         },
       ),
@@ -163,10 +202,15 @@ class _ClassesContent extends StatelessWidget {
 }
 
 class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.classSummary, this.onGenerateQr});
+  const _ClassCard({
+    required this.classSummary,
+    required this.attendanceMode,
+    required this.onOpenDetail,
+  });
 
   final TeacherClassSummary classSummary;
-  final VoidCallback? onGenerateQr;
+  final bool attendanceMode;
+  final VoidCallback onOpenDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -182,12 +226,17 @@ class _ClassCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    _formatDate(classSummary.sessionDate),
+                    classSummary.className,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 _StatusLabel(status: classSummary.status),
               ],
+            ),
+            const SizedBox(height: 8),
+            _ClassDetail(
+              icon: Icons.calendar_today_outlined,
+              text: _formatDate(classSummary.sessionDate),
             ),
             const SizedBox(height: 14),
             _ClassDetail(
@@ -203,11 +252,14 @@ class _ClassCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: onGenerateQr,
-              icon: const Icon(Icons.qr_code_rounded),
-              label: Text(
-                classSummary.isClosed ? 'Clase cerrada' : 'Generar QR',
+              key: ValueKey('classDetailButton-${classSummary.classSessionId}'),
+              onPressed: onOpenDetail,
+              icon: Icon(
+                attendanceMode
+                    ? Icons.groups_rounded
+                    : Icons.arrow_forward_rounded,
               ),
+              label: Text(attendanceMode ? 'Ver presentes' : 'Ver detalle'),
             ),
           ],
         ),

@@ -2,6 +2,7 @@ class ClassSession {
   const ClassSession({
     required this.id,
     required this.subjectId,
+    required this.className,
     required this.sessionDate,
     required this.startTime,
     required this.endTime,
@@ -13,6 +14,7 @@ class ClassSession {
 
   final int id;
   final int subjectId;
+  final String className;
   final DateTime sessionDate;
   final String startTime;
   final String endTime;
@@ -25,6 +27,7 @@ class ClassSession {
     return ClassSession(
       id: json['id'] as int,
       subjectId: json['subjectId'] as int,
+      className: json['className'] as String? ?? 'Clase #${json['id']}',
       sessionDate: DateTime.parse(json['sessionDate'] as String),
       startTime: json['startTime'] as String,
       endTime: json['endTime'] as String,

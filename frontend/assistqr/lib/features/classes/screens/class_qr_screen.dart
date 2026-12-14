@@ -38,6 +38,21 @@ class _ClassQrScreenState extends State<ClassQrScreen> {
     super.dispose();
   }
 
+  Future<void> _closeClass() async {
+    final provider = context.read<ClassProvider>();
+    final success = await provider.closeClass(
+      classSessionId: widget.classSummary.classSessionId,
+      accessToken: widget.accessToken,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (success) {
+      _timer?.cancel();
+      Navigator.of(context).pop(true);
+    }
+  }
+
   Future<void> _generateQr() async {
     _timer?.cancel();
     setState(() => _remainingSeconds = 0);
@@ -97,9 +112,15 @@ class _ClassQrScreenState extends State<ClassQrScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    widget.classSummary.subjectName,
+                    widget.classSummary.className,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.classSummary.subjectName,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -116,7 +137,7 @@ class _ClassQrScreenState extends State<ClassQrScreen> {
                     _QrResult(
                       token: qr.qrToken,
                       remainingSeconds: _remainingSeconds,
-                      classStatus: widget.classSummary.status,
+                      classStatus: 'OPEN',
                     )
                   else
                     const _QrPlaceholder(),
@@ -132,8 +153,31 @@ class _ClassQrScreenState extends State<ClassQrScreen> {
                     label: Text(qr == null ? 'Generar QR' : 'Generar otro QR'),
                   ),
                   const SizedBox(height: 12),
+                  if (widget.classSummary.status.toUpperCase() == 'OPEN' ||
+                      qr != null)
+                    OutlinedButton.icon(
+                      key: const Key('closeClassButton'),
+                      onPressed: provider.isClosing ? null : _closeClass,
+                      icon: provider.isClosing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.stop_circle_outlined),
+                      label: Text(
+                        provider.isClosing
+                            ? 'Cerrando clase...'
+                            : 'Cerrar clase',
+                      ),
+                    ),
+                  if (provider.closeErrorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _QrError(message: provider.closeErrorMessage!),
+                    ),
                   Text(
-                    'Generar un QR no abre la clase ni habilita el registro de asistencias.',
+                    'Generar el primer QR abre la clase. El código vence en hasta 30 segundos; podés generar otro mientras siga abierta.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
@@ -192,9 +236,9 @@ class _QrResult extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            classStatus.toUpperCase() == 'SCHEDULED'
-                ? 'QR generado. La clase continúa en estado programado.'
-                : 'QR generado. Estado de la clase: $classStatus.',
+            classStatus.toUpperCase() == 'OPEN'
+                ? 'La clase está abierta. La asistencia se acepta mientras el QR esté vigente.'
+                : 'Estado de la clase: $classStatus.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),

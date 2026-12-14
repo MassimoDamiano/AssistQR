@@ -2,32 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/location/current_location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../subjects/models/subject.dart';
+import '../../subjects/providers/subject_provider.dart';
 import '../models/create_class_request.dart';
 import '../providers/class_provider.dart';
 
 class CreateClassScreen extends StatefulWidget {
-  const CreateClassScreen({
-    super.key,
-    required this.accessToken,
-    required this.subject,
-  });
+  const CreateClassScreen({super.key, required this.accessToken, this.subject});
 
   final String accessToken;
-  final Subject subject;
+  final Subject? subject;
 
   @override
   State<CreateClassScreen> createState() => _CreateClassScreenState();
 }
 
 class _CreateClassScreenState extends State<CreateClassScreen> {
+  final _classNameController = TextEditingController();
   final _radiusController = TextEditingController(text: '50');
+  final _locationService = const CurrentLocationService();
 
   DateTime? _sessionDate;
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
   Position? _position;
+  Subject? _selectedSubject;
   String? _formError;
   String? _locationError;
   bool _isGettingLocation = false;
@@ -35,11 +36,20 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedSubject = widget.subject;
     context.read<ClassProvider>().clearCreateError();
+    if (widget.subject == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          context.read<SubjectProvider>().loadSubjects(widget.accessToken);
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _classNameController.dispose();
     _radiusController.dispose();
     super.dispose();
   }
@@ -94,30 +104,7 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
     });
 
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        throw Exception('Activá la ubicación del dispositivo para continuar.');
-      }
-
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-
-      if (permission == LocationPermission.denied) {
-        throw Exception('Necesitamos permiso para obtener la ubicación.');
-      }
-      if (permission == LocationPermission.deniedForever) {
-        throw Exception(
-          'El permiso de ubicación está bloqueado. Habilitalo desde Ajustes.',
-        );
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final position = await _locationService.getCurrentPosition();
 
       if (!mounted) {
         return;
@@ -142,7 +129,24 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    final className = _classNameController.text.trim();
     final radius = int.tryParse(_radiusController.text.trim());
+    final subject = _selectedSubject;
+
+    if (subject == null) {
+      setState(() => _formError = 'Seleccioná la materia de la clase.');
+      return;
+    }
+    if (className.isEmpty) {
+      setState(() => _formError = 'Ingresá un nombre para la clase.');
+      return;
+    }
+    if (className.length > 150) {
+      setState(() {
+        _formError = 'El nombre de la clase no puede superar 150 caracteres.';
+      });
+      return;
+    }
 
     if (_sessionDate == null || _startTime == null || _endTime == null) {
       setState(() => _formError = 'Completá la fecha y ambos horarios.');
@@ -167,7 +171,8 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
 
     setState(() => _formError = null);
     final request = CreateClassRequest(
-      subjectId: widget.subject.id,
+      subjectId: subject.id,
+      className: className,
       sessionDate: _sessionDate!,
       startTime: (hour: _startTime!.hour, minute: _startTime!.minute),
       endTime: (hour: _endTime!.hour, minute: _endTime!.minute),
@@ -202,6 +207,14 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ClassProvider>();
+    final subjectProvider = widget.subject == null
+        ? context.watch<SubjectProvider>()
+        : null;
+    final activeSubjects =
+        subjectProvider?.subjects
+            .where((subject) => subject.isActive)
+            .toList(growable: false) ??
+        const <Subject>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -218,9 +231,79 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    widget.subject.name,
-                    style: Theme.of(context).textTheme.headlineMedium,
+                  if (widget.subject != null)
+                    Text(
+                      widget.subject!.name,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    )
+                  else ...[
+                    Text(
+                      'Crear una clase',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    if (subjectProvider!.isLoading && activeSubjects.isEmpty)
+                      const Center(child: CircularProgressIndicator())
+                    else ...[
+                      DropdownButtonFormField<Subject>(
+                        key: const Key('createClassSubjectField'),
+                        initialValue: _selectedSubject,
+                        decoration: const InputDecoration(
+                          labelText: 'Materia',
+                          prefixIcon: Icon(Icons.menu_book_outlined),
+                        ),
+                        items: activeSubjects
+                            .map(
+                              (subject) => DropdownMenuItem(
+                                value: subject,
+                                child: Text(subject.name),
+                              ),
+                            )
+                            .toList(growable: false),
+                        onChanged: provider.isCreating
+                            ? null
+                            : (subject) {
+                                setState(() {
+                                  _selectedSubject = subject;
+                                  _formError = null;
+                                });
+                              },
+                      ),
+                      if (subjectProvider.errorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          subjectProvider.errorMessage!,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ],
+                      if (!subjectProvider.isLoading &&
+                          subjectProvider.errorMessage == null &&
+                          activeSubjects.isEmpty) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'No tenés materias activas para crear una clase.',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                      ],
+                    ],
+                  ],
+                  const SizedBox(height: 20),
+                  TextField(
+                    key: const Key('classNameField'),
+                    controller: _classNameController,
+                    enabled: !provider.isCreating,
+                    maxLength: 150,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de la clase',
+                      hintText: 'Ej.: Introducción a Flutter',
+                      prefixIcon: Icon(Icons.title_rounded),
+                    ),
+                    onChanged: (_) {
+                      if (_formError != null) {
+                        setState(() => _formError = null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 6),
                   Text(

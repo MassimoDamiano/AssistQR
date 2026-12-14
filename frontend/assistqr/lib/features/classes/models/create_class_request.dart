@@ -1,6 +1,7 @@
 class CreateClassRequest {
   const CreateClassRequest({
     required this.subjectId,
+    required this.className,
     required this.sessionDate,
     required this.startTime,
     required this.endTime,
@@ -10,6 +11,7 @@ class CreateClassRequest {
   });
 
   final int subjectId;
+  final String className;
   final DateTime sessionDate;
   final ({int hour, int minute}) startTime;
   final ({int hour, int minute}) endTime;
@@ -20,6 +22,7 @@ class CreateClassRequest {
   Map<String, dynamic> toJson() {
     return {
       'subjectId': subjectId,
+      'className': className,
       'sessionDate': _formatDate(sessionDate),
       'startTime': _formatTime(startTime),
       'endTime': _formatTime(endTime),
